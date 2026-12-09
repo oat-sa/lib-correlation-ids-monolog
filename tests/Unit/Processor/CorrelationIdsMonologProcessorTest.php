@@ -1,23 +1,17 @@
-<?php declare(strict_types=1);
-/**
- * This program is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License
- * as published by the Free Software Foundation; under version 2
- * of the License (non-upgradable).
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
- * GNU General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
- *
- * Copyright (c) 2019 (original work) Open Assessment Technologies SA;
- */
+<?php
+
+// SPDX-FileCopyrightText: 2026 Open Assessment Technologies S.A.
+// Copyright (C) 2019-2026 (original work) Open Assessment Technologies S.A.
+//
+// SPDX-License-Identifier: AGPL-3.0-only OR LicenseRef-TAO-Commercial-License
+
+declare(strict_types=1);
+
 namespace OAT\Library\CorrelationIdsMonolog\Tests\Unit\Processor;
 
+use InvalidArgumentException;
+use Monolog\Level;
+use Monolog\LogRecord;
 use Monolog\Processor\ProcessorInterface;
 use OAT\Library\CorrelationIds\Provider\CorrelationIdsHeaderNamesProviderInterface;
 use OAT\Library\CorrelationIds\Registry\CorrelationIdsRegistryInterface;
@@ -85,6 +79,69 @@ class CorrelationIdsMonologProcessorTest extends TestCase
                 ]
             ],
             $record
+        );
+    }
+
+    public function testItThrowsExceptionOnInvalidRecordType(): void
+    {
+        $this->registryMock->expects($this->never())->method('getCurrentCorrelationId');
+        $this->providerMock->expects($this->never())->method('provideCurrentCorrelationIdHeaderName');
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->subject->__invoke('invalid');
+    }
+
+    public function testItCanAddCorrelationIdsLogEntriesToAnEmptyLogRecord(): void
+    {
+        if (!class_exists(LogRecord::class)) {
+            $this->markTestSkipped('Monolog 3 LogRecord is not available.');
+        }
+
+        $this->configureMocksBehavior();
+
+        $record = $this->subject->__invoke(new LogRecord(
+            new \DateTimeImmutable(),
+            'test',
+            Level::Info,
+            'message'
+        ));
+
+        $this->assertSame(
+            [
+                CorrelationIdsHeaderNamesProviderInterface::DEFAULT_CURRENT_CORRELATION_ID_HEADER_NAME => 'current',
+                CorrelationIdsHeaderNamesProviderInterface::DEFAULT_PARENT_CORRELATION_ID_HEADER_NAME => 'parent',
+                CorrelationIdsHeaderNamesProviderInterface::DEFAULT_ROOT_CORRELATION_ID_HEADER_NAME => 'root',
+            ],
+            $record->extra
+        );
+    }
+
+    public function testItCanMergeCorrelationIdsLogEntriesToAnExistingLogRecord(): void
+    {
+        if (!class_exists(LogRecord::class)) {
+            $this->markTestSkipped('Monolog 3 LogRecord is not available.');
+        }
+
+        $this->configureMocksBehavior();
+
+        $record = $this->subject->__invoke(new LogRecord(
+            new \DateTimeImmutable(),
+            'test',
+            Level::Info,
+            'message',
+            [],
+            ['some' => 'data']
+        ));
+
+        $this->assertSame(
+            [
+                'some' => 'data',
+                CorrelationIdsHeaderNamesProviderInterface::DEFAULT_CURRENT_CORRELATION_ID_HEADER_NAME => 'current',
+                CorrelationIdsHeaderNamesProviderInterface::DEFAULT_PARENT_CORRELATION_ID_HEADER_NAME => 'parent',
+                CorrelationIdsHeaderNamesProviderInterface::DEFAULT_ROOT_CORRELATION_ID_HEADER_NAME => 'root',
+            ],
+            $record->extra
         );
     }
 
