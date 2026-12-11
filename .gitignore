@@ -1,5 +1,6 @@
 /vendor/
 /.idea/
+/coverage/
 composer.phar
 composer.lock
 .phpunit.result.cache
