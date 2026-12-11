@@ -31,14 +31,15 @@ pipeline {
                                             composer install --no-interaction --no-ansi --no-progress
                                     '''
                                 )
+                                sh(
+                                    label: "Pin Monolog ${MONOLOG}",
+                                    script: '''
+                                        COMPOSER_AUTH="{\\"github-oauth\\":{\\"github.com\\":\\"$GIT_TOKEN\\"}}" \\
+                                            composer require --no-interaction --no-ansi --no-progress --with-all-dependencies \\
+                                                "monolog/monolog:^$MONOLOG"
+                                    '''
+                                )
                             }
-                            sh(
-                                label: "Pin Monolog ${MONOLOG}",
-                                script: """
-                                    composer require --no-interaction --no-ansi --no-progress --with-all-dependencies \\
-                                        monolog/monolog:^${MONOLOG}
-                                """
-                            )
                             sh(
                                 label: 'Run tests',
                                 script: './vendor/bin/phpunit'
