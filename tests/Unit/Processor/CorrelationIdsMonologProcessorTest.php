@@ -18,6 +18,9 @@
  */
 namespace OAT\Library\CorrelationIdsMonolog\Tests\Unit\Processor;
 
+use InvalidArgumentException;
+use Monolog\Level;
+use Monolog\LogRecord;
 use Monolog\Processor\ProcessorInterface;
 use OAT\Library\CorrelationIds\Provider\CorrelationIdsHeaderNamesProviderInterface;
 use OAT\Library\CorrelationIds\Registry\CorrelationIdsRegistryInterface;
@@ -85,6 +88,69 @@ class CorrelationIdsMonologProcessorTest extends TestCase
                 ]
             ],
             $record
+        );
+    }
+
+    public function testItThrowsExceptionOnInvalidRecordType(): void
+    {
+        $this->registryMock->expects($this->never())->method('getCurrentCorrelationId');
+        $this->providerMock->expects($this->never())->method('provideCurrentCorrelationIdHeaderName');
+
+        $this->expectException(InvalidArgumentException::class);
+
+        $this->subject->__invoke('invalid');
+    }
+
+    public function testItCanAddCorrelationIdsLogEntriesToAnEmptyLogRecord(): void
+    {
+        if (!class_exists(LogRecord::class)) {
+            $this->markTestSkipped('Monolog 3 LogRecord is not available.');
+        }
+
+        $this->configureMocksBehavior();
+
+        $record = $this->subject->__invoke(new LogRecord(
+            new \DateTimeImmutable(),
+            'test',
+            Level::Info,
+            'message'
+        ));
+
+        $this->assertSame(
+            [
+                CorrelationIdsHeaderNamesProviderInterface::DEFAULT_CURRENT_CORRELATION_ID_HEADER_NAME => 'current',
+                CorrelationIdsHeaderNamesProviderInterface::DEFAULT_PARENT_CORRELATION_ID_HEADER_NAME => 'parent',
+                CorrelationIdsHeaderNamesProviderInterface::DEFAULT_ROOT_CORRELATION_ID_HEADER_NAME => 'root',
+            ],
+            $record->extra
+        );
+    }
+
+    public function testItCanMergeCorrelationIdsLogEntriesToAnExistingLogRecord(): void
+    {
+        if (!class_exists(LogRecord::class)) {
+            $this->markTestSkipped('Monolog 3 LogRecord is not available.');
+        }
+
+        $this->configureMocksBehavior();
+
+        $record = $this->subject->__invoke(new LogRecord(
+            new \DateTimeImmutable(),
+            'test',
+            Level::Info,
+            'message',
+            [],
+            ['some' => 'data']
+        ));
+
+        $this->assertSame(
+            [
+                'some' => 'data',
+                CorrelationIdsHeaderNamesProviderInterface::DEFAULT_CURRENT_CORRELATION_ID_HEADER_NAME => 'current',
+                CorrelationIdsHeaderNamesProviderInterface::DEFAULT_PARENT_CORRELATION_ID_HEADER_NAME => 'parent',
+                CorrelationIdsHeaderNamesProviderInterface::DEFAULT_ROOT_CORRELATION_ID_HEADER_NAME => 'root',
+            ],
+            $record->extra
         );
     }
 
